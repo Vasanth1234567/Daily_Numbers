@@ -1,0 +1,175 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Daily Number</title>
+<meta name="claude:search" content="Pick one number from 1 to 367 each day. A chosen number stays locked for 367 days. A phone-friendly number grid with history.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* layout: today card, filter, number grid, history; bottom confirm sheet */
+:root{--bg:#f2f4f8;--card:#fff;--fg:#141a2b;--mute:#667089;--line:#dde1ea;--accent:#3b49df;--on:#fff;--off:#e7e9f0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1017;--card:#171b26;--fg:#eef0f6;--mute:#969db3;--line:#2a3040;--accent:#8b96ff;--on:#0d1017;--off:#10131b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d1017;--card:#171b26;--fg:#eef0f6;--mute:#969db3;--line:#2a3040;--accent:#8b96ff;--on:#0d1017;--off:#10131b;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 140px}
+h1{font-size:28px;margin:0;letter-spacing:-.02em}
+.sub{color:var(--mute);margin:2px 0 16px}
+.today{background:var(--card);border-radius:20px;padding:18px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.big{font-size:52px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums;line-height:1}
+.tabs{display:flex;gap:4px;background:var(--off);border:1px solid var(--line);border-radius:12px;padding:3px;margin:16px 0}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tabs button{flex:1;padding:8px;border-radius:9px}
+.tabs button[aria-selected="true"]{background:var(--card);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:8px}
+.n{height:54px;border-radius:14px;background:var(--card);font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.n small{display:block;font-size:10px;font-weight:400}
+.n:disabled{cursor:default}
+.n.locked{background:var(--off);color:var(--mute);border:1px dashed var(--line)}
+.n.sel,.n.mine{background:var(--accent);color:var(--on);border:0}
+.row{display:flex;justify-content:space-between;gap:8px;background:var(--card);padding:12px 16px;border-radius:12px;margin-bottom:8px}
+.row span{color:var(--mute);text-align:right}
+.sheet{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:16px max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.sheet div{max-width:520px;margin:auto;display:flex;gap:10px}
+.sheet button{flex:1;padding:15px;border-radius:14px;font-weight:600;border:1px solid var(--line)}
+.sheet .go{background:var(--accent);color:var(--on);border:0;flex:2}
+.tools{margin-top:28px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tools button,#confirm button,#paste button{padding:13px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-weight:600}
+.tools .danger,#confirm .danger{color:#d33b45}
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:10px;display:grid;gap:10px}
+.box p{margin:0}
+textarea{font:13px ui-monospace,monospace;width:100%;box-sizing:border-box;height:110px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:8px}
+#msg{color:var(--mute);margin:0 0 12px}
+</style>
+<main>
+<h1>Daily Number</h1>
+<p class="sub" id="date"></p>
+<section class="today"><div><strong id="status">Loading…</strong><div class="sub" style="margin:4px 0 0" id="detail"></div></div><div class="big" id="big">–</div></section>
+<div class="tabs" role="tablist"><button id="tPick" role="tab" aria-selected="true">Numbers</button><button id="tHist" role="tab" aria-selected="false">History</button></div>
+<p id="msg" role="status"></p>
+<div class="grid" id="grid"></div>
+<div id="hist" hidden></div>
+<div class="tools"><button id="exp">Export</button><button id="imp">Import</button><button id="rst" class="danger">Reset</button></div>
+<input type="file" id="file" accept=".json,application/json,text/plain" hidden>
+<div class="box" id="paste" hidden><p id="pasteHelp"></p><textarea id="text" aria-label="Backup text"></textarea><button id="useText">Import this text</button><button id="pickFile">Choose a backup file</button></div>
+<div class="box" id="confirm" hidden><p id="ask"></p><button id="okc" class="danger"></button><button id="nocf">Cancel</button></div>
+</main>
+<div class="sheet" id="sheet" hidden><div><button id="no">Cancel</button><button class="go" id="yes"></button></div></div>
+<script>
+const MAX=367,LOCK=367,KEY="daily-number-v1";
+const $=id=>document.getElementById(id);
+let picks={},ref=null,ready=false,sel=null,busy=false,shown="";
+const pad=x=>String(x).padStart(2,"0");
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
+const utc=k=>{const[y,m,d]=k.split("-").map(Number);return Date.UTC(y,m-1,d)};
+const age=k=>Math.round((utc(today())-utc(k))/864e5);
+const fmt=(ms,o)=>new Date(ms).toLocaleDateString(undefined,Object.assign({timeZone:"UTC",day:"numeric",month:"short",year:"numeric"},o));
+const locks=()=>{const m={};for(const[k,n]of Object.entries(picks)){const left=LOCK-age(k);if(left>0)m[n]=Math.max(left,m[n]||0)}return m};
+function render(){
+  const t=today(),mine=picks[t],m=locks();shown=t;
+  $("date").textContent=fmt(utc(t),{weekday:"long"});
+  $("status").textContent=!ready?"Loading…":mine?"Today's number":"Choose today's number";
+  $("detail").textContent=!ready?"":mine?"Come back tomorrow":(MAX-Object.keys(m).length)+" of "+MAX+" available";
+  $("big").textContent=mine||sel||"–";
+  [...$("grid").children].forEach((b,i)=>{
+    const n=i+1,left=m[n],isMine=mine===n;
+    b.className="n"+(isMine?" mine":left?" locked":sel===n?" sel":"");
+    b.disabled=!ready||!!mine||!!left;
+    b.firstChild.textContent=n;
+    b.lastChild.textContent=left&&!isMine?left+"d":"";
+    b.setAttribute("aria-label",n+(left?", locked for "+left+" days":""));
+  });
+  $("sheet").hidden=!sel||!!mine;
+  $("yes").textContent=busy?"Saving…":"Choose "+sel;
+  $("yes").disabled=busy;
+  const keys=Object.keys(picks).sort().reverse();
+  $("hist").replaceChildren(...(keys.length?keys.map(k=>{
+    const r=document.createElement("div");r.className="row";
+    const a=document.createElement("strong");a.textContent=picks[k];
+    const s=document.createElement("span");
+    s.textContent=fmt(utc(k))+" · "+(age(k)<LOCK?"free again "+fmt(utc(k)+LOCK*864e5):"available");
+    r.append(a,s);return r}):[Object.assign(document.createElement("p"),{textContent:"Your chosen numbers will appear here."})]));
+}
+for(let n=1;n<=MAX;n++){
+  const b=document.createElement("button");b.append(document.createElement("span"),document.createElement("small"));
+  b.onclick=()=>{sel=n;render()};$("grid").append(b);
+}
+function tab(h){$("grid").hidden=h;$("hist").hidden=!h;$("tPick").setAttribute("aria-selected",!h);$("tHist").setAttribute("aria-selected",h);if(h){sel=null;render()}}
+$("tPick").onclick=()=>tab(false);$("tHist").onclick=()=>tab(true);
+$("no").onclick=()=>{sel=null;render()};
+$("yes").onclick=async()=>{
+  if(!sel||busy)return;busy=true;$("msg").textContent="";render();
+  const t=today(),n=sel;
+  try{
+    let cur=picks;
+    if(ref){const s=await ref.get();cur=s.exists?{...s.data().picks}:{}}
+    else{try{cur=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}}
+    if(!cur[t]){
+      if(Object.entries(cur).some(([k,v])=>v===n&&age(k)<LOCK)){picks=cur;throw new Error("locked")}
+      cur={...cur,[t]:n};
+      if(ref)await ref.set({picks:cur});else localStorage.setItem(KEY,JSON.stringify(cur));
+    }
+    picks=cur;sel=null;
+  }catch(e){sel=null;$("msg").textContent=e.message==="locked"?"That number is already locked. Choose another.":"Couldn't save. Check your connection and try again."}
+  busy=false;render();
+};
+const say=t=>{$("msg").textContent=t;scrollTo({top:0,behavior:"smooth"})};
+let downloads=null,pending=null;
+async function save(next){
+  if(ref)await ref.set({picks:next});else localStorage.setItem(KEY,JSON.stringify(next));
+  picks=next;sel=null;render();
+}
+function ask(text,label,next,done){
+  pending={next,done};$("paste").hidden=true;$("ask").textContent=text;$("okc").textContent=label;$("confirm").hidden=false;
+  $("confirm").scrollIntoView({block:"nearest"});
+}
+$("nocf").onclick=()=>{$("confirm").hidden=true;pending=null};
+$("okc").onclick=async()=>{
+  if(!pending)return;const{next,done}=pending;pending=null;$("confirm").hidden=true;
+  try{await save(next);say(done)}catch(e){say("Couldn't save. Check your connection and try again.")}
+};
+$("rst").onclick=()=>{if(ready)ask("Reset erases all your chosen numbers and unlocks every one. Export first if you want a backup.","Erase everything",{},"All numbers are reset.")};
+$("exp").onclick=async()=>{
+  if(!ready)return;$("confirm").hidden=true;$("paste").hidden=true;
+  const data=JSON.stringify({app:"daily-number",picks});
+  if(downloads){try{await downloads.save({filename:"daily-number-"+today()+".json",data});say("Backup exported.");return}catch(e){}}
+  $("pasteHelp").textContent="Copy this text and keep it in Notes as your backup.";
+  $("text").value=data;$("useText").hidden=$("pickFile").hidden=true;$("paste").hidden=false;
+  $("text").select();
+  try{await navigator.clipboard.writeText(data);$("pasteHelp").textContent="Copied. Paste it into Notes to keep your backup."}catch(e){}
+};
+$("imp").onclick=()=>{
+  if(!ready)return;$("confirm").hidden=true;$("text").value="";
+  $("pasteHelp").textContent="Choose your backup file, or paste the backup text here.";
+  $("useText").hidden=$("pickFile").hidden=false;$("paste").hidden=false;$("paste").scrollIntoView({block:"nearest"});
+};
+$("pickFile").onclick=()=>$("file").click();
+function read(raw){
+  try{
+    const p=JSON.parse(raw).picks;
+    const ok=p&&typeof p==="object"&&!Array.isArray(p)&&Object.entries(p).every(([k,n])=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&new Date(utc(k)).toISOString().slice(0,10)===k&&Number.isInteger(n)&&n>=1&&n<=MAX);
+    if(!ok)throw 0;
+    ask("Replace your current history with "+Object.keys(p).length+" saved picks from this backup?","Replace history",p,"Backup imported.");
+  }catch(e){say("That isn't a Daily Number backup. Choose the exported file or paste its full text.")}
+}
+$("useText").onclick=()=>read($("text").value);
+$("file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(f)read(await f.text())};
+function local(){
+  try{picks=JSON.parse(localStorage.getItem(KEY))||{};localStorage.setItem(KEY,JSON.stringify(picks));ready=true;
+    $("msg").textContent="Saved on this phone only."}
+  catch(e){$("msg").textContent="This browser is blocking storage. Turn off Private Browsing and reopen."}
+  render();
+}
+async function start(){
+  render();
+  let db=null,id=null;
+  try{if(window.claude){db=await claude.use("db");const u=await claude.use("user");id=u&&await u.id();downloads=await claude.use("downloads")}}catch(e){}
+  if(!db||!id)return local();
+  ref=db.collection("data/users/"+id).doc("picks");
+  const fail=()=>{if(!ready)$("msg").textContent="Couldn't load your numbers. Check your connection and reopen."};
+  setTimeout(fail,10000);
+  ref.onSnapshot(s=>{if(!s.exists&&s.metadata&&s.metadata.fromCache)return;picks=s.exists?{...s.data().picks}:{};ready=true;$("msg").textContent="";render()},fail);
+}
+setInterval(()=>{if(today()!==shown){sel=null;render()}},30000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)render()});
+start();
+</script>
+
+</body></html>
